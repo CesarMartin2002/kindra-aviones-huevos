@@ -574,13 +574,22 @@ function sfxMenu() { playTone(440, 'sine', 0.08, 0.04); }
 function sfxStealth() { playTone(200, 'sine', 0.4, 0.03); playTone(150, 'sine', 0.3, 0.02, 0.2); }
 
 // ═══════════════════════════════════════════════
-// MISSION AUDIO — AudioContext BufferSource (compatible Android)
+// MÚSICA (menú y misión) — AudioContext BufferSource (compatible Android)
 // ═══════════════════════════════════════════════
+const MENU_MUSIC  = 'static/audio/menu.mp3';
+const LEVEL_MUSIC = 'static/audio/level.mp3';
+// Aviones con música propia; el resto usa LEVEL_MUSIC
 const MISSION_AUDIO = {
-  f37:        'static/audio/ifyoufeelmylove.mp3',
   bombardino: 'static/audio/Bombardino_Crocodilo.mp3',
 };
-let bgSource = null, bgGain = null;
+// El F-37 alterna sus dos canciones. La primera se sortea al 50% y no se guarda:
+// al refrescar la página se vuelve a sortear.
+const F37_SONGS = ['static/audio/ifyoufeelmylove.mp3', 'static/audio/f37song2.mp3'];
+let f37SongIndex = Math.random() < 0.5 ? 0 : 1;
+
+let bgSource = null;
+let musicSrc = null;   // canción que está sonando o cargando
+let musicToken = 0;    // invalida cargas que terminan tarde
 const _audioBufCache = {};
 
 async function _loadAudioBuf(src) {
@@ -594,29 +603,41 @@ async function _loadAudioBuf(src) {
   } catch(e) { return null; }
 }
 
-function startMissionAudio(planeId) {
-  stopMissionAudio();
-  const src = MISSION_AUDIO[planeId] || '';
-  if (!src) return;
+async function playMusic(src) {
+  if (src === musicSrc) return;   // ya suena: no reiniciarla
+  stopMusic();
+  musicSrc = src;
+  const token = musicToken;
+  const buf = await _loadAudioBuf(src);
+  if (token !== musicToken) return;   // se pidió otra mientras cargaba
+  if (!buf) { musicSrc = null; return; }
   const ac = getAudioCtx();
-  ac.resume().then(async () => {
-    const buf = await _loadAudioBuf(src);
-    if (!buf) return;
-    stopMissionAudio();           // por si llamaron stop mientras cargaba
-    bgGain = ac.createGain();
-    bgGain.gain.value = 0.7;
-    bgGain.connect(ac.destination);
-    bgSource = ac.createBufferSource();
-    bgSource.buffer = buf;
-    bgSource.loop = true;
-    bgSource.connect(bgGain);
-    bgSource.start(0);
-  });
+  const gain = ac.createGain();
+  gain.gain.value = 0.7;
+  gain.connect(ac.destination);
+  bgSource = ac.createBufferSource();
+  bgSource.buffer = buf;
+  bgSource.loop = true;
+  bgSource.connect(gain);
+  bgSource.start(0);
 }
 
-function stopMissionAudio() {
+function stopMusic() {
+  musicToken++;
+  musicSrc = null;
   if (bgSource) { try { bgSource.stop(0); } catch(e) {} bgSource = null; }
-  bgGain = null;
+}
+
+function startMenuMusic() { playMusic(MENU_MUSIC); }
+
+function startMissionAudio(planeId) {
+  resumeAudio();
+  if (planeId === 'f37') {
+    playMusic(F37_SONGS[f37SongIndex]);
+    f37SongIndex = 1 - f37SongIndex;   // la próxima misión toca la otra
+    return;
+  }
+  playMusic(MISSION_AUDIO[planeId] || LEVEL_MUSIC);
 }
 
 // ═══════════════════════════════════════════════
@@ -1572,7 +1593,7 @@ function doStartGame() {
   document.getElementById('abilityBar').style.display='block';
   initGame();
   applyLang();
-  startMissionAudio(currentPlaneId);
+  if (currentPlaneId !== 'fcas') startMissionAudio(currentPlaneId);
   if (currentPlaneId === 'fcas') {
     endGame();
     document.getElementById('fcasMsg').style.display='block';
@@ -1589,7 +1610,7 @@ function endGame() {
   document.getElementById('moveZone').style.display='none';
   document.getElementById('abilityBar').style.display='none';
   clearInterval(autoFireInterval); isFiring=false;
-  stopMissionAudio();
+  startMenuMusic();
   unlockPlane('fcas');
   if(score>best){best=score;localStorage.setItem('skyBest',best);}
   document.getElementById('finalScore').textContent=score;
@@ -1980,6 +2001,15 @@ function drawMenuCanvas() {
     drawMenuCanvas();
   });
 })();
+
+// Los navegadores bloquean el audio hasta la primera interacción del usuario
+['pointerdown','touchend','click','keydown'].forEach(ev => {
+  document.addEventListener(ev, () => {
+    resumeAudio();
+    if (state !== 'playing') startMenuMusic();
+  }, true);
+});
+startMenuMusic();   // suena al cargar si el navegador permite autoplay
 
 setupInput();
 if(DEBUG) { document.getElementById('btnDebugOpen').style.display=''; }
