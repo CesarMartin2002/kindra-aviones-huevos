@@ -6,16 +6,17 @@
 <title>Los Aviones de los Huevos - El Videojuego</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
+html { overflow:hidden; background:#0a0e1a; }
 body {
   background:#0a0e1a;
-  display:flex; justify-content:center; align-items:center;
-  min-height:100vh; overflow:hidden;
+  position:fixed; inset:0; overflow:hidden;
   font-family:'Courier New',monospace;
   touch-action:none; user-select:none; -webkit-user-select:none;
 }
+/* El tamaño, la posición y la escala los calcula resize() según el área visible real */
 #gameWrapper {
-  position:relative; width:100vw; max-width:420px;
-  height:100vh; max-height:900px; overflow:hidden;
+  position:absolute; top:0; left:0; overflow:hidden;
+  transform-origin:top left;
 }
 canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
 
@@ -677,9 +678,39 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const wrapper = document.getElementById('gameWrapper');
 let W, H;
-function resize() { W = wrapper.clientWidth; H = wrapper.clientHeight; canvas.width = W; canvas.height = H; }
+// Tamaño mínimo en el que caben menús y controles; en pantallas menores se escala todo
+const MIN_W = 360, MIN_H = 640, MAX_W = 420, MAX_H = 900;
+let viewScale = 1;
+function resize() {
+  // visualViewport descuenta las barras del navegador móvil (100vh no lo hace)
+  const vv = window.visualViewport;
+  // Con zoom de pellizco activo no se recalcula nada
+  if (vv && vv.scale > 1.01 && W) return;
+  const vw = vv ? vv.width : window.innerWidth;
+  const vh = vv ? vv.height : window.innerHeight;
+  viewScale = Math.min(1, vw / MIN_W, vh / MIN_H);
+  const w = Math.round(Math.min(MAX_W, vw / viewScale));
+  const h = Math.round(Math.min(MAX_H, vh / viewScale));
+  wrapper.style.width = w + 'px';
+  wrapper.style.height = h + 'px';
+  wrapper.style.left = Math.max(0, (vw - w * viewScale) / 2) + 'px';
+  wrapper.style.top = Math.max(0, (vh - h * viewScale) / 2) + 'px';
+  wrapper.style.transform = 'scale(' + viewScale + ')';
+  // Reasignar el tamaño del canvas lo borra: solo si ha cambiado
+  if (w !== W || h !== H) { W = w; H = h; canvas.width = W; canvas.height = H; }
+}
 resize();
-window.addEventListener('resize', resize);
+function onViewportChange() {
+  const oldW = W, oldH = H;
+  resize();
+  if (W === oldW && H === oldH) return;
+  if (stars) initStars();
+  if (player) { player.x = clamp(player.x, 22, W-22); player.y = clamp(player.y, 60, H-100); }
+}
+window.addEventListener('resize', onViewportChange);
+window.addEventListener('orientationchange', () => setTimeout(onViewportChange, 300));
+window.addEventListener('load', onViewportChange);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
 
 // ═══════════════════════════════════════════════
 // GAME STATE
@@ -1145,8 +1176,8 @@ function setupInput() {
     e.preventDefault();
     for(const t of e.changedTouches) {
       if(t.identifier===touchId) {
-        const newX=clamp(playerStartX+(t.clientX-touchStartX),22,W-22);
-        const newY=clamp(playerStartY+(t.clientY-touchStartY),60,H-100);
+        const newX=clamp(playerStartX+(t.clientX-touchStartX)/viewScale,22,W-22);
+        const newY=clamp(playerStartY+(t.clientY-touchStartY)/viewScale,60,H-100);
         if(player){ player.lastMoveX=newX-player.x; player.lastMoveY=newY-player.y; }
         player.x=newX; player.y=newY;
       }
