@@ -112,7 +112,7 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
 .plane-card {
   display:flex; gap:12px; align-items:center;
   background:rgba(100,200,255,0.04); border:1px solid rgba(100,200,255,0.1);
-  border-radius:8px; padding:12px; position:relative; overflow:hidden;
+  border-radius:8px; padding:12px; position:relative; overflow:hidden; flex-shrink:0;
 }
 .plane-card.unlocked { border-color:rgba(100,200,255,0.25); }
 .plane-card.selected { border-color:#64c8ff; background:rgba(100,200,255,0.1); box-shadow:0 0 20px rgba(100,200,255,0.15); }
@@ -135,6 +135,31 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
 .tag-unlocked { background:rgba(100,255,150,0.15); color:#64ff96; }
 .tag-locked   { background:rgba(255,100,100,0.12); color:#ff6464; }
 .tag-selected { background:rgba(100,200,255,0.2); color:#64c8ff; }
+
+/* Flecha de retroceso grande. El selector doble gana a ".hangar-header span" */
+.hangar-header .hangar-back, .ps-header .hangar-back {
+  flex:0 0 64px; height:56px; padding:0; font-size:34px; letter-spacing:0; color:#64c8ff;
+  background:rgba(100,200,255,0.1); border:1px solid rgba(100,200,255,0.35); border-radius:8px;
+}
+.hangar-header .hangar-back:active, .ps-header .hangar-back:active { background:rgba(100,200,255,0.25); }
+#overlay #btnBackMenu, #unlockScreen #btnUnlockMenu { padding:18px 32px; font-size:14px; min-width:260px; }
+
+/* ── INTRODUCCIÓN ── */
+#introScreen {
+  position:absolute; inset:0; background:#0a0e1a; z-index:40;
+  display:none; flex-direction:column; padding:14px 20px 20px;
+}
+#introScreen.show { display:flex; }
+#introSkip { align-self:flex-end; }
+#introBody { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; text-align:center; }
+#introContent { margin:auto 0; padding:12px 0; }
+.intro-icon { font-size:56px; margin-bottom:16px; }
+.intro-title { font-size:19px; font-weight:bold; letter-spacing:2px; color:#ffcc44; margin-bottom:18px; }
+#introContent p { font-size:13px; line-height:1.7; color:rgba(220,238,255,0.85); margin-bottom:12px; }
+#introContent b { color:#64c8ff; }
+#introDots { text-align:center; color:#64c8ff; letter-spacing:6px; margin:10px 0; }
+.intro-nav { display:flex; gap:10px; }
+.intro-nav button { flex:1; padding:16px 8px; font-size:12px; }
 
 /* ── PLANE SELECT ── */
 #planeSelectScreen {
@@ -292,6 +317,7 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
     </div>
     <div class="menu-btns" id="menuBtns">
       <button class="menu-btn" id="btnHangar">✈ HANGAR</button>
+      <button class="menu-btn" id="btnIntro">ℹ INTRO</button>
       <button class="menu-btn" id="btnDebugOpen" style="display:none;color:#ff8844;border-color:rgba(255,136,68,0.3)">⚙ DEBUG</button>
     </div>
     <button id="btnStart">INICIAR MISIÓN</button>
@@ -299,12 +325,23 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
     <div class="tip" id="tipText">TOCA/ARRASTRA · DISPARO: CLICK · HABILIDAD: SHIFT / Q</div>
   </div>
 
+  <!-- INTRODUCCIÓN -->
+  <div id="introScreen">
+    <button class="menu-btn" id="introSkip">SALTAR ✕</button>
+    <div id="introBody"><div id="introContent"></div></div>
+    <div id="introDots"></div>
+    <div class="intro-nav">
+      <button class="menu-btn" id="introPrev">← ANTERIOR</button>
+      <button class="menu-btn" id="introNext">SIGUIENTE →</button>
+    </div>
+  </div>
+
   <!-- HANGAR -->
   <div id="hangarScreen">
     <div class="hangar-header">
       <span class="hangar-back" id="hangarBack">←</span>
       <span>HANGAR</span>
-      <span style="width:32px"></span>
+      <span style="flex:0 0 64px"></span>
     </div>
     <div class="hangar-list" id="hangarList"></div>
   </div>
@@ -314,7 +351,7 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
     <div class="ps-header">
       <span class="hangar-back" id="psBack">←</span>
       <span>ELIGE AERONAVE</span>
-      <span style="width:32px"></span>
+      <span style="flex:0 0 64px"></span>
     </div>
     <div class="ps-list" id="psList"></div>
   </div>
@@ -1924,6 +1961,53 @@ function setupUnlockChallenge(planeId) {
 }
 
 // ═══════════════════════════════════════════════
+// INTRODUCCIÓN — se muestra sola la primera vez, con cualquier enlace
+// ═══════════════════════════════════════════════
+const INTRO_PAGES = [
+  { icon:'✈️', title:'LOS AVIONES DE LOS HUEVOS', html:
+    '<p>Un videojuego de combate aéreo: pilota tu avión, derriba enemigos, sobrevive y consigue la máxima puntuación.</p><p>Antes de despegar, tienes que saber lo que está en juego...</p>' },
+  { icon:'💥', title:'LA AMENAZA', html:
+    '<p>Un día cualquiera, el cielo se llenó de <b>aviones enemigos</b>. Han venido a destruir a todo el mundo.</p><p>Las ciudades tiemblan, los radares pitan y nadie sabe de dónde han salido.</p>' },
+  { icon:'🍗', title:'EL PLAN MALVADO', html:
+    '<p>Lo que quieren nuestros adversarios es aún peor: que <b>todo el mundo tenga que comer pollo del Sam\'s en mal estado</b>.</p><p>Desayuno, comida y cena. Para siempre. Sin alternativa.</p>' },
+  { icon:'🦸', title:'TU MISIÓN', html:
+    '<p>Solo queda una persona capaz de impedirlo: <b>tú</b>.</p><p>Sube a la cabina, salva al mundo y evita que ese pollo llegue a un solo plato.</p>' },
+  { icon:'🕹️', title:'CÓMO JUGAR', html:
+    '<p><b>Moverte:</b> arrastra el dedo por la pantalla.</p><p><b>Disparar:</b> mantén pulsado el botón ✦.</p><p><b>Habilidad:</b> botón de la izquierda cuando esté cargada. Se carga disparando y cada avión tiene la suya (la de los furtivos se activa sola al dejar de disparar).</p><p><b>En PC:</b> ratón o WASD / flechas, espacio para disparar y Shift o Q para la habilidad.</p>' },
+  { icon:'❤️', title:'CÓMO FUNCIONA', html:
+    '<p>Vigila la barra de <b>integridad</b>: si se vacía, se acabó.</p><p>Cada 500 puntos subes de nivel y los enemigos aprietan más. Desde el nivel 3 pueden soltar orbes verdes ♥ que te curan.</p>' },
+  { icon:'🔓', title:'CONSIGUE AVIONES', html:
+    '<p>Escanea el <b>QR</b> de un avión y haz <b>1000 puntos</b> en su reto para desbloquearlo. Necesitas al menos uno para jugar una misión.</p><p>En el <b>Hangar</b> puedes verlos todos. Algunos son secretos...</p>' },
+];
+let introPage = 0;
+function renderIntro() {
+  const pg = INTRO_PAGES[introPage];
+  const last = introPage === INTRO_PAGES.length - 1;
+  document.getElementById('introContent').innerHTML =
+    `<div class="intro-icon">${pg.icon}</div><div class="intro-title">${pg.title}</div>${pg.html}`;
+  document.getElementById('introDots').textContent = INTRO_PAGES.map((_, i) => i === introPage ? '●' : '○').join('');
+  document.getElementById('introPrev').style.visibility = introPage ? 'visible' : 'hidden';
+  document.getElementById('introNext').textContent = last ? '¡A VOLAR!' : 'SIGUIENTE →';
+  document.getElementById('introBody').scrollTop = 0;
+}
+function openIntro() {
+  introPage = 0; renderIntro();
+  document.getElementById('introScreen').classList.add('show');
+}
+function closeIntro() {
+  localStorage.setItem('skyIntroSeen', '1');
+  document.getElementById('introScreen').classList.remove('show');
+}
+document.getElementById('btnIntro').addEventListener('click', () => { sfxMenu(); openIntro(); });
+document.getElementById('introSkip').addEventListener('click', () => { sfxMenu(); closeIntro(); });
+document.getElementById('introPrev').addEventListener('click', () => { sfxMenu(); if (introPage > 0) { introPage--; renderIntro(); } });
+document.getElementById('introNext').addEventListener('click', () => {
+  sfxMenu();
+  if (introPage < INTRO_PAGES.length - 1) { introPage++; renderIntro(); } else closeIntro();
+});
+if (localStorage.getItem('skyIntroSeen') !== '1') openIntro();
+
+// ═══════════════════════════════════════════════
 // DEBUG PANEL
 // ═══════════════════════════════════════════════
 function buildDebugPanel() {
@@ -1956,6 +2040,19 @@ function buildDebugPanel() {
     });
     row.appendChild(lbl); row.appendChild(btn); rows.appendChild(row);
   });
+  const seen=localStorage.getItem('skyIntroSeen')==='1';
+  const row=document.createElement('div'); row.className='debug-row';
+  const lbl=document.createElement('span'); lbl.textContent='INTRO VISTA';
+  const btn=document.createElement('button');
+  btn.id='dbgIntro';
+  btn.className='dbg-toggle '+(seen?'dbg-on':'dbg-off');
+  btn.textContent=seen?'SÍ':'NO';
+  btn.addEventListener('click',()=>{
+    sfxMenu();
+    localStorage.setItem('skyIntroSeen', seen?'0':'1');
+    buildDebugPanel();
+  });
+  row.appendChild(lbl); row.appendChild(btn); rows.prepend(row);
 }
 
 document.getElementById('btnDebugOpen').addEventListener('click',()=>{ sfxMenu(); buildDebugPanel(); document.getElementById('debugPanel').classList.add('show'); });
@@ -2076,6 +2173,46 @@ function drawMenuCanvas() {
   }, true);
 });
 startMenuMusic();   // suena al cargar si el navegador permite autoplay
+
+// ═══════════════════════════════════════════════
+// BOTÓN ATRÁS DE ANDROID — retrocede de pantalla en vez de salir
+// ═══════════════════════════════════════════════
+const isShown = id => document.getElementById(id).classList.contains('show');
+const isGameOver = () => document.getElementById('scoreBox').style.display === 'flex';
+function screenDepth() {
+  const base = (isShown('unlockScreen') || state === 'playing' || isGameOver()) ? 1 : 0;
+  const top = (isShown('debugPanel') || isShown('hangarScreen') || isShown('planeSelectScreen')) ? 1 : 0;
+  const intro = isShown('introScreen') ? introPage + 1 : 0;
+  return base + top + intro;
+}
+// Una entrada en el historial por cada nivel de pantalla. Se llama tras cada toque
+// porque Chrome ignora las entradas creadas sin interacción del usuario
+function syncHistory() {
+  for (let d = (history.state && history.state.depth) || 0; d < screenDepth(); d++) {
+    history.pushState({ depth: d + 1 }, '');
+  }
+}
+function goBack() {
+  const click = id => document.getElementById(id).click();
+  if (isShown('introScreen')) click(introPage > 0 ? 'introPrev' : 'introSkip');
+  else if (isShown('debugPanel')) click('debugClose');
+  else if (isShown('hangarScreen')) click('hangarBack');
+  else if (isShown('planeSelectScreen')) click('psBack');
+  else if (isShown('unlockScreen')) {
+    document.getElementById('btnBackMenu').style.display = 'none';
+    click('btnUnlockMenu');
+  }
+  else {
+    if (state === 'playing') endGame();   // abandona la partida
+    click('btnBackMenu');
+  }
+}
+window.addEventListener('click', syncHistory);
+window.addEventListener('touchend', syncHistory);
+window.addEventListener('popstate', () => {
+  if (screenDepth() > 0) goBack();
+  else history.back();   // ya en el menú principal: salir de verdad
+});
 
 setupInput();
 if(DEBUG) { document.getElementById('btnDebugOpen').style.display=''; }
