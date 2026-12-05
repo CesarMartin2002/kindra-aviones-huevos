@@ -288,6 +288,7 @@ canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
       <span class="val" id="finalScore">0</span>
       <span class="best" id="bestScore"></span>
       <p id="fcasMsg" style="display:none;font-size:10px;letter-spacing:1px;color:#ffcc44;text-align:center;max-width:280px;line-height:1.7;margin-top:8px;">Pero a dónde vas si todavía no has terminado tu proyecto, Hernán? Cuando desatasques este avión ya juegas.</p>
+      <p id="fcasPity" style="display:none;font-size:11px;letter-spacing:1px;color:#64ff96;text-align:center;max-width:280px;line-height:1.7;margin-top:8px;">Bueno... por pena te damos el FCAS como desbloqueado. Volviendo al menú principal...</p>
     </div>
     <div class="menu-btns" id="menuBtns">
       <button class="menu-btn" id="btnHangar">✈ HANGAR</button>
@@ -428,6 +429,18 @@ const PLANES = [
     ability: 'REPARAR',
     abilityEmoji: '🛡',
     stats: { maxHp: 110, speed: 4.0, fireRate: 280, bulletPattern: 'standard', abilityMax: 360 }
+  },
+  {
+    id: 'falcon',
+    name: 'FALCON 900',
+    role: 'Transporte VIP',
+    secret: false,
+    color: '#e8eef8',
+    trailColor: '#aabbdd',
+    desc: 'Trirreactor de lujo. Disparo doble y buena resistencia. Botón ⚡ activa un escudo VIP que te hace invulnerable y destruye las balas enemigas durante 4s.',
+    ability: 'ESCUDO VIP',
+    abilityEmoji: '💼',
+    stats: { maxHp: 120, speed: 4.8, fireRate: 210, bulletPattern: 'dual', abilityMax: 270 }
   },
   {
     id: 'f37',
@@ -656,7 +669,7 @@ const STRINGS = {
     abilMisil: 'MISIL GUIADO', abilDash: 'DASH EVASIVO', abilStealth: 'STEALTH',
     abilStealthActive: 'STEALTH ACTIVO', abilTurbo: 'TURBO ACTIVO',
     abilRafagaTotal: 'RÁFAGA TOTAL', abilHeal: '+15 HP REPARADO',
-    abilTodo: 'TODO A LA VEZ', abilRafaga360: 'RÁFAGA 360°', abilStealth2: 'MODO STEALTH',
+    abilTodo: 'TODO A LA VEZ', abilEscudo: 'ESCUDO VIP', abilRafaga360: 'RÁFAGA 360°', abilStealth2: 'MODO STEALTH',
     nivel: 'NIVEL',
   },
   zh: {
@@ -862,6 +875,19 @@ function drawPlane(x, y, angle, color, scale, alpha, planeId) {
     ctx.beginPath(); ctx.moveTo(-3,14); ctx.lineTo(-8,24); ctx.lineTo(0,20); ctx.lineTo(8,24); ctx.lineTo(3,14); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#aac8ff'; ctx.shadowColor='#8888ff'; ctx.shadowBlur=10;
     ctx.beginPath(); ctx.ellipse(0,18,4,6,0,0,Math.PI*2); ctx.fill();
+  } else if (pid === 'falcon') {
+    // Trirreactor de negocios
+    ctx.fillStyle=c1; ctx.beginPath(); ctx.ellipse(0,0,5,23,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=dk;
+    ctx.beginPath(); ctx.moveTo(-4,-1); ctx.lineTo(-26,13); ctx.lineTo(-24,16); ctx.lineTo(-3,8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(4,-1); ctx.lineTo(26,13); ctx.lineTo(24,16); ctx.lineTo(3,8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-3,17); ctx.lineTo(-12,24); ctx.lineTo(-10,26); ctx.lineTo(-1,22); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(3,17); ctx.lineTo(12,24); ctx.lineTo(10,26); ctx.lineTo(1,22); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-7,11,2.5,6,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7,11,2.5,6,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,17,3,7,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff4aa'; ctx.shadowColor='#ffcc00'; ctx.shadowBlur=8;
+    ctx.beginPath(); ctx.ellipse(0,25,2,4,0,0,Math.PI*2); ctx.fill();
   } else if (pid === 'aviojet') {
     // Trainer – compact & round
     ctx.fillStyle = c1;
@@ -1068,6 +1094,10 @@ function useAbility() {
     abilityCharge=0; lastAbilityUse=now; sfxHeal();
     showAbilityAnnounce(t('abilHeal'));
     updateUI();
+  } else if (pd.id==='falcon') {
+    if (abilityCharge < pd.stats.abilityMax) return;
+    player.shield=240; enemyBullets=[]; abilityCharge=0; lastAbilityUse=now; sfxDash();
+    showAbilityAnnounce(t('abilEscudo'));
   } else if (pd.id==='bombardino') {
     if (abilityCharge < pd.stats.abilityMax) return;
     doFullBurst(pd.color); abilityCharge=0; lastAbilityUse=now;
@@ -1145,7 +1175,7 @@ function initGame() {
   spawnTimer=0; lastShot=0; lastFireTime=0; stealthActive=false;
   dashActive=0; dashCooldown=0; droneAngle=0;
   abilityCharge=0; lastAbilityUse=0; shotCount=0;
-  player={ x:W/2, y:H*0.75, w:36, h:44, invincible:0, trail:[], turbo:0, dashVx:0, dashVy:0, lastMoveX:0, lastMoveY:-1 };
+  player={ x:W/2, y:H*0.75, w:36, h:44, invincible:0, trail:[], turbo:0, shield:0, dashVx:0, dashVy:0, lastMoveX:0, lastMoveY:-1 };
   bullets=[]; enemies=[]; enemyBullets=[]; particles=[]; drones=[]; missiles=[]; hpOrbs=[];
   if(pd.id==='c295' || pd.id==='f-22golden') {
     drones=[{angle:0},{angle:Math.PI}];
@@ -1430,7 +1460,7 @@ function gameLoop() {
     drawPlane(e.x,e.y,Math.PI,e.color,e.scale,1,null);
     if(e.y>H+40){enemies.splice(i,1);continue;}
 
-    if(player.invincible<=0&&dist(e,player)<28*e.scale){
+    if(player.invincible<=0&&player.shield<=0&&dist(e,player)<28*e.scale){
       hp-=25; player.invincible=90; sfxHit();
       spawnParticle(player.x,player.y,'#ff4466',12);
       enemies.splice(i,1);
@@ -1468,6 +1498,7 @@ function gameLoop() {
     const b=enemyBullets[i]; b.x+=b.vx; b.y+=b.vy;
     drawBullet(b);
     if(b.y>H+10||b.y<-10||b.x<-10||b.x>W+10){enemyBullets.splice(i,1);continue;}
+    if(player.shield>0&&dist(b,player)<36){ enemyBullets.splice(i,1); continue; }
     if(player.invincible<=0&&dist(b,player)<18){
       hp-=8; player.invincible=40; sfxHit();
       spawnParticle(player.x,player.y,'#ff4466',6);
@@ -1533,6 +1564,14 @@ function gameLoop() {
     drawPlane(player.x,player.y,0,pd.color,1,alpha,pd.id);
   }
   if(player.invincible>0) player.invincible--;
+  if(player.shield>0){
+    // parpadea en el último segundo para avisar de que se acaba
+    if(player.shield>60 || Math.floor(player.shield/6)%2===0){
+      ctx.strokeStyle='#ffdd88'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(player.x,player.y,36,0,Math.PI*2); ctx.stroke();
+    }
+    player.shield--;
+  }
 
   // Trail
   player.trail.push({x:player.x,y:player.y+22});
@@ -1597,10 +1636,23 @@ function doStartGame() {
   if (currentPlaneId === 'fcas') {
     endGame();
     document.getElementById('fcasMsg').style.display='block';
+    if (unlockMode && unlockTarget === 'fcas') grantFcasByPity();
     return;
   }
   announceWave(t('misionIniciada'));
   gameLoop();
+}
+
+// El FCAS no se puede jugar: al "perder" su reto se regala y se vuelve al menú
+let fcasTimer = null;
+function grantFcasByPity() {
+  unlockPlane('fcas');
+  sfxUnlock();
+  document.getElementById('fcasPity').style.display='block';
+  document.getElementById('btnStart').style.display='none';
+  document.getElementById('btnBackMenu').textContent=t('backMenu');
+  updateStartButton();
+  fcasTimer = setTimeout(()=>document.getElementById('btnBackMenu').click(), 7000);
 }
 
 function endGame() {
@@ -1611,11 +1663,12 @@ function endGame() {
   document.getElementById('abilityBar').style.display='none';
   clearInterval(autoFireInterval); isFiring=false;
   startMenuMusic();
-  unlockPlane('fcas');
   if(score>best){best=score;localStorage.setItem('skyBest',best);}
   document.getElementById('finalScore').textContent=score;
   document.getElementById('bestScore').textContent=t('record')+best;
   document.getElementById('fcasMsg').style.display='none';
+  document.getElementById('fcasPity').style.display='none';
+  document.getElementById('btnStart').style.display='';
   document.getElementById('scoreBox').style.display='flex';
   document.getElementById('tipText').style.display='none';
   document.getElementById('overlay').classList.remove('hidden');
@@ -1783,6 +1836,17 @@ function drawPlaneOnCtx(c, x, y, angle, color, scale, alpha, planeId) {
     c.beginPath(); c.moveTo(-6,2); c.lineTo(-22,16); c.lineTo(-14,20); c.lineTo(-2,10); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(6,2); c.lineTo(22,16); c.lineTo(14,20); c.lineTo(2,10); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(-3,14); c.lineTo(-8,24); c.lineTo(0,20); c.lineTo(8,24); c.lineTo(3,14); c.closePath(); c.fill();
+  } else if (pid === 'falcon') {
+    // Trirreactor de negocios
+    c.fillStyle=c1; c.beginPath(); c.ellipse(0,0,5,23,0,0,Math.PI*2); c.fill();
+    c.fillStyle=dk;
+    c.beginPath(); c.moveTo(-4,-1); c.lineTo(-26,13); c.lineTo(-24,16); c.lineTo(-3,8); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(4,-1); c.lineTo(26,13); c.lineTo(24,16); c.lineTo(3,8); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-3,17); c.lineTo(-12,24); c.lineTo(-10,26); c.lineTo(-1,22); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(3,17); c.lineTo(12,24); c.lineTo(10,26); c.lineTo(1,22); c.closePath(); c.fill();
+    c.beginPath(); c.ellipse(-7,11,2.5,6,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(7,11,2.5,6,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(0,17,3,7,0,0,Math.PI*2); c.fill();
   } else if(pid==='aviojet'){
     c.fillStyle=c1; c.beginPath(); c.ellipse(0,0,6,18,0,0,Math.PI*2); c.fill();
     c.fillStyle=c2; c.beginPath(); c.moveTo(0,-18); c.lineTo(-3,-6); c.lineTo(3,-6); c.closePath(); c.fill();
@@ -1922,7 +1986,9 @@ document.getElementById('btnStart').addEventListener('click',()=>{
 });
 
 document.getElementById('btnBackMenu').addEventListener('click',()=>{
+  clearTimeout(fcasTimer);
   sfxMenu();
+  document.getElementById('btnStart').style.display='';
   unlockMode=false; unlockTarget=null;
   document.getElementById('scoreBox').style.display='none';
   document.getElementById('btnBackMenu').style.display='none';
